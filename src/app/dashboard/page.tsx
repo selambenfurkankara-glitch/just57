@@ -1,10 +1,12 @@
 import { ActivityList } from "@/components/ActivityList";
 import { AppShell } from "@/components/AppShell";
-import { CustomGoalForm } from "@/components/CustomGoalForm";
 import { CategoryBars } from "@/components/CategoryBars";
+import { CustomGoalForm } from "@/components/CustomGoalForm";
 import { DashboardGoalProgress } from "@/components/DashboardGoalProgress";
 import { DashboardWeek } from "@/components/DashboardWeek";
+import { DemoModeBanner } from "@/components/DemoModeBanner";
 import { MotionPage } from "@/components/MotionPage";
+import { OnboardingSteps } from "@/components/OnboardingSteps";
 import { ReminderCard } from "@/components/ReminderCard";
 import { SealList } from "@/components/SealList";
 import { StatCard } from "@/components/StatCard";
@@ -34,9 +36,16 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
           </div>
 
           <div className="mt-7">
+            <DemoModeBanner />
+          </div>
+
+          <div className="mt-4">
+            <OnboardingSteps />
+          </div>
+
+          <div className="mt-4">
             <DashboardGoalProgress
               fallbackCurrentGoal={dashboardData.currentGoal}
-              fallbackGoals={dashboardData.personalGoals}
               initialGoalTitle={customGoal}
             />
           </div>

@@ -14,6 +14,12 @@ export function AppShell({ children, eyebrow }: AppShellProps) {
         </Link>
         <div className="flex items-center gap-2">
           <Link
+            href="/dashboard"
+            className="rounded-full border border-line bg-white/55 px-3 py-1 text-[12px] font-medium text-ink/55 shadow-sm"
+          >
+            Dashboard
+          </Link>
+          <Link
             href="/auth"
             className="rounded-full border border-line bg-white/55 px-3 py-1 text-[12px] font-medium text-ink/55 shadow-sm"
           >
@@ -27,6 +33,12 @@ export function AppShell({ children, eyebrow }: AppShellProps) {
         </div>
       </header>
       <div className="flex flex-1 flex-col">{children}</div>
+      <footer className="flex items-center justify-center gap-4 py-5 text-[12px] font-medium text-ink/36">
+        <Link href="/dashboard">Dashboard</Link>
+        <Link href="/auth">Account</Link>
+        <Link href="/privacy">Privacy</Link>
+        <Link href="/terms">Terms</Link>
+      </footer>
     </main>
   );
 }

@@ -1,15 +1,27 @@
 "use client";
 
-import { FormEvent, useState } from "react";
+import { FormEvent, useEffect, useState } from "react";
 import Link from "next/link";
-import { ArrowRight, Mail } from "lucide-react";
+import { ArrowRight, LogOut, Mail } from "lucide-react";
+import { clearDemoProgress } from "@/lib/mvpStore";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 
 export function AuthPanel() {
   const [email, setEmail] = useState("");
   const [message, setMessage] = useState("");
   const [isLoading, setIsLoading] = useState(false);
+  const [signedInEmail, setSignedInEmail] = useState("");
   const supabase = createSupabaseBrowserClient();
+
+  useEffect(() => {
+    if (!supabase) {
+      return;
+    }
+
+    supabase.auth.getUser().then(({ data }) => {
+      setSignedInEmail(data.user?.email ?? "");
+    });
+  }, [supabase]);
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -33,6 +45,17 @@ export function AuthPanel() {
     setMessage(error ? error.message : "Check your email for the Just57 login link.");
   }
 
+  async function signOut() {
+    await supabase?.auth.signOut();
+    setSignedInEmail("");
+    setMessage("Signed out.");
+  }
+
+  function resetDemoProgress() {
+    clearDemoProgress();
+    setMessage("Demo progress cleared on this device.");
+  }
+
   return (
     <div className="rounded-[30px] border border-line bg-white/75 p-5 shadow-soft backdrop-blur">
       <div className="flex items-start gap-4">
@@ -53,6 +76,12 @@ export function AuthPanel() {
       </div>
 
       <form onSubmit={submit} className="mt-7 space-y-3">
+        {signedInEmail ? (
+          <div className="rounded-2xl bg-mist p-4">
+            <p className="text-[12px] font-medium text-ink/38">Signed in as</p>
+            <p className="mt-1 truncate text-[15px] font-semibold text-ink">{signedInEmail}</p>
+          </div>
+        ) : null}
         <label className="block">
           <span className="sr-only">Email</span>
           <input
@@ -76,12 +105,31 @@ export function AuthPanel() {
 
       {message ? <p className="mt-4 text-[13px] leading-5 text-ink/52">{message}</p> : null}
 
+      {signedInEmail ? (
+        <button
+          type="button"
+          onClick={signOut}
+          className="mt-4 flex h-14 w-full items-center justify-center gap-2 rounded-full border border-line bg-white/70 text-[15px] font-semibold text-ink transition active:scale-[0.98]"
+        >
+          <LogOut className="size-4" />
+          Sign out
+        </button>
+      ) : null}
+
       <Link
         href="/dashboard"
         className="mt-4 flex h-14 w-full items-center justify-center rounded-full border border-line bg-white/70 text-[15px] font-semibold text-ink transition active:scale-[0.98]"
       >
         Continue in demo mode
       </Link>
+
+      <button
+        type="button"
+        onClick={resetDemoProgress}
+        className="mt-3 flex h-12 w-full items-center justify-center rounded-full text-[14px] font-semibold text-ink/45 transition active:scale-[0.98]"
+      >
+        Reset demo progress
+      </button>
     </div>
   );
 }

@@ -34,13 +34,13 @@ export function ReminderCard({ reminder }: { reminder: Reminder }) {
       <div className="flex items-start justify-between gap-4">
         <div>
           <p className="text-[12px] font-medium uppercase tracking-[0.14em] text-paper/42">
-            Automation
+            Automation · planned
           </p>
           <h2 className="mt-3 text-2xl font-semibold tracking-normal">
             {reminder.channel} reminder
           </h2>
           <p className="mt-2 max-w-[240px] text-[13px] leading-5 text-paper/48">
-            Daily prompt to start one 57 second promise.
+            This is a working settings prototype. WhatsApp delivery turns on after Cloud API setup.
           </p>
         </div>
         <div className="flex size-12 items-center justify-center rounded-2xl bg-white/10">

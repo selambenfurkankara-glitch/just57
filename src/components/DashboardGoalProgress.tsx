@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { CurrentGoalCard } from "@/components/CurrentGoalCard";
-import { GoalList } from "@/components/GoalList";
+import { GoalManager } from "@/components/GoalManager";
 import { getLocalActiveGoalTitle, loadGoals, MvpGoal } from "@/lib/mvpStore";
 
 type DashboardGoalProgressProps = {
@@ -16,23 +16,25 @@ type DashboardGoalProgressProps = {
     milestoneTarget: number;
     consistency: number;
   };
-  fallbackGoals: Array<{
-    title: string;
-    category: string;
-    promisesKept: number;
-    streak: number;
-    milestoneTarget: number;
-    isActive: boolean;
-  }>;
 };
 
 export function DashboardGoalProgress({
   fallbackCurrentGoal,
-  fallbackGoals,
   initialGoalTitle,
 }: DashboardGoalProgressProps) {
   const [storedGoals, setStoredGoals] = useState<MvpGoal[]>([]);
   const [activeGoalTitle, setActiveGoalTitle] = useState(initialGoalTitle ?? "");
+  const [isLoading, setIsLoading] = useState(true);
+
+  async function refreshGoals() {
+    const goals = await loadGoals();
+    const activeTitle =
+      initialGoalTitle || goals.find((goal) => goal.isActive)?.title || getLocalActiveGoalTitle();
+
+    setActiveGoalTitle(activeTitle);
+    setStoredGoals(goals);
+    setIsLoading(false);
+  }
 
   useEffect(() => {
     let mounted = true;
@@ -48,6 +50,7 @@ export function DashboardGoalProgress({
 
       setActiveGoalTitle(activeTitle);
       setStoredGoals(goals);
+      setIsLoading(false);
     }
 
     void load();
@@ -58,14 +61,18 @@ export function DashboardGoalProgress({
   }, [initialGoalTitle]);
 
   const activeStoredGoal = storedGoals.find((goal) => goal.title === activeGoalTitle);
-  const currentGoalTitle = activeStoredGoal?.title || activeGoalTitle || fallbackCurrentGoal.title;
+  const hasUserGoal = Boolean(activeStoredGoal || activeGoalTitle);
+  const currentGoalTitle = activeStoredGoal?.title || activeGoalTitle || "Write your first goal";
 
   const currentGoal = {
     ...fallbackCurrentGoal,
     title: currentGoalTitle,
-    promisesKept: activeStoredGoal?.promisesKept ?? fallbackCurrentGoal.promisesKept,
-    streak: activeStoredGoal?.streak ?? fallbackCurrentGoal.streak,
-    milestoneTarget: activeStoredGoal?.milestoneTarget ?? fallbackCurrentGoal.milestoneTarget,
+    intention: hasUserGoal
+      ? fallbackCurrentGoal.intention
+      : "Add one goal below, then touch it for 57 seconds.",
+    promisesKept: activeStoredGoal?.promisesKept ?? 0,
+    streak: activeStoredGoal?.streak ?? 0,
+    milestoneTarget: activeStoredGoal?.milestoneTarget ?? 57,
   };
 
   const visibleGoals = useMemo(() => {
@@ -77,24 +84,38 @@ export function DashboardGoalProgress({
       milestoneTarget: goal.milestoneTarget,
       isActive: goal.title === currentGoalTitle,
     }));
-    const fallbackWithoutDuplicates = fallbackGoals
-      .filter((goal) => !localGoals.some((localGoal) => localGoal.title === goal.title))
-      .map((goal) => ({
-        ...goal,
-        isActive: goal.title === currentGoalTitle,
-      }));
+    const searchGoal =
+      activeGoalTitle && !localGoals.some((goal) => goal.title === activeGoalTitle)
+        ? [
+            {
+              title: activeGoalTitle,
+              category: "Personal",
+              promisesKept: 0,
+              streak: 0,
+              milestoneTarget: 57,
+              isActive: true,
+            },
+          ]
+        : [];
 
-    return [...localGoals, ...fallbackWithoutDuplicates];
-  }, [currentGoalTitle, fallbackGoals, storedGoals]);
+    return [...searchGoal, ...localGoals];
+  }, [activeGoalTitle, currentGoalTitle, storedGoals]);
 
   return (
     <>
+      {isLoading ? (
+        <div className="mb-4 rounded-[24px] border border-line bg-white/70 p-4 text-[13px] font-medium text-ink/42 shadow-soft">
+          Loading your goals...
+        </div>
+      ) : null}
       <CurrentGoalCard goal={currentGoal} />
       <Link
-        href={`/timer?customGoal=${encodeURIComponent(currentGoalTitle)}`}
+        href={
+          hasUserGoal ? `/timer?customGoal=${encodeURIComponent(currentGoalTitle)}` : "#add-goal"
+        }
         className="mt-4 flex h-14 w-full items-center justify-center rounded-full bg-ink px-6 text-[15px] font-semibold text-paper shadow-lift transition active:scale-[0.98]"
       >
-        Start 57 seconds
+        {hasUserGoal ? "Start 57 seconds" : "Add a goal first"}
       </Link>
       <div className="mt-4 rounded-[28px] border border-line bg-white/70 p-5 shadow-soft backdrop-blur">
         <div className="flex items-start justify-between gap-5">
@@ -114,7 +135,7 @@ export function DashboardGoalProgress({
         </div>
       </div>
       <div className="mt-4">
-        <GoalList goals={visibleGoals} />
+        <GoalManager goals={visibleGoals} onChange={() => void refreshGoals()} />
       </div>
     </>
   );

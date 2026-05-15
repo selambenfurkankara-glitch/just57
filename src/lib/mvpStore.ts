@@ -99,18 +99,17 @@ export async function saveGoal(title: string) {
   window.localStorage.setItem(activeGoalKey, cleanTitle);
 }
 
-export async function completeGoal(title: string) {
+export async function completeGoal(title: string): Promise<MvpGoal | null> {
   const cleanTitle = title.trim();
 
   if (!cleanTitle) {
-    return;
+    return null;
   }
 
   const supabase = createSupabaseBrowserClient();
 
   if (!supabase) {
-    completeLocalGoal(cleanTitle);
-    return;
+    return completeLocalGoal(cleanTitle);
   }
 
   const {
@@ -118,8 +117,7 @@ export async function completeGoal(title: string) {
   } = await supabase.auth.getUser();
 
   if (!user) {
-    completeLocalGoal(cleanTitle);
-    return;
+    return completeLocalGoal(cleanTitle);
   }
 
   let { data: goal } = await supabase
@@ -145,8 +143,23 @@ export async function completeGoal(title: string) {
   }
 
   if (!goal) {
-    completeLocalGoal(cleanTitle);
-    return;
+    return completeLocalGoal(cleanTitle);
+  }
+
+  const todayStart = new Date();
+  todayStart.setHours(0, 0, 0, 0);
+  const { data: existingSession } = await supabase
+    .from("promise_sessions")
+    .select("id")
+    .eq("user_id", user.id)
+    .eq("goal_id", goal.id)
+    .eq("status", "completed")
+    .gte("completed_at", todayStart.toISOString())
+    .maybeSingle();
+
+  if (existingSession) {
+    window.localStorage.setItem(activeGoalKey, cleanTitle);
+    return completeLocalGoal(cleanTitle);
   }
 
   await supabase.from("promise_sessions").insert({
@@ -159,17 +172,21 @@ export async function completeGoal(title: string) {
   });
 
   window.localStorage.setItem(activeGoalKey, cleanTitle);
-  completeLocalGoal(cleanTitle);
+  return completeLocalGoal(cleanTitle);
 }
 
 function completeLocalGoal(title: string) {
   const goals = readLocalGoals();
   const existingGoal = goals.find((goal) => goal.title === title);
+  const today = new Date().toISOString().slice(0, 10);
+  const wasCompletedToday = existingGoal?.lastCompletedAt?.slice(0, 10) === today;
   const nextGoal: MvpGoal = {
     title,
     category: existingGoal?.category ?? "Personal",
-    promisesKept: (existingGoal?.promisesKept ?? 0) + 1,
-    streak: Math.max((existingGoal?.streak ?? 0) + 1, 1),
+    promisesKept: (existingGoal?.promisesKept ?? 0) + (wasCompletedToday ? 0 : 1),
+    streak: wasCompletedToday
+      ? existingGoal?.streak ?? 1
+      : Math.max((existingGoal?.streak ?? 0) + 1, 1),
     milestoneTarget: existingGoal?.milestoneTarget ?? 57,
     isActive: true,
     lastCompletedAt: new Date().toISOString(),
@@ -181,6 +198,121 @@ function completeLocalGoal(title: string) {
       .filter((goal) => goal.title !== title)
       .map((goal) => ({ ...goal, isActive: false })),
   ]);
+  window.localStorage.setItem(activeGoalKey, title);
+  return nextGoal;
+}
+
+export async function setCurrentGoal(title: string) {
+  const cleanTitle = title.trim();
+
+  if (!cleanTitle) {
+    return;
+  }
+
+  const supabase = createSupabaseBrowserClient();
+
+  if (!supabase) {
+    setLocalCurrentGoal(cleanTitle);
+    return;
+  }
+
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+
+  if (!user) {
+    setLocalCurrentGoal(cleanTitle);
+    return;
+  }
+
+  await supabase.from("goals").update({ is_current: false }).eq("user_id", user.id);
+  await supabase
+    .from("goals")
+    .update({ is_current: true })
+    .eq("user_id", user.id)
+    .eq("title", cleanTitle);
+  setLocalCurrentGoal(cleanTitle);
+}
+
+export async function renameGoal(oldTitle: string, nextTitle: string) {
+  const cleanOldTitle = oldTitle.trim();
+  const cleanNextTitle = nextTitle.trim();
+
+  if (!cleanOldTitle || !cleanNextTitle) {
+    return;
+  }
+
+  const supabase = createSupabaseBrowserClient();
+
+  if (supabase) {
+    const {
+      data: { user },
+    } = await supabase.auth.getUser();
+
+    if (user) {
+      await supabase
+        .from("goals")
+        .update({ title: cleanNextTitle })
+        .eq("user_id", user.id)
+        .eq("title", cleanOldTitle);
+    }
+  }
+
+  const goals = readLocalGoals();
+  writeLocalGoals(
+    goals.map((goal) =>
+      goal.title === cleanOldTitle
+        ? {
+            ...goal,
+            title: cleanNextTitle,
+          }
+        : goal,
+    ),
+  );
+
+  if (window.localStorage.getItem(activeGoalKey) === cleanOldTitle) {
+    window.localStorage.setItem(activeGoalKey, cleanNextTitle);
+  }
+}
+
+export async function deleteGoal(title: string) {
+  const cleanTitle = title.trim();
+
+  if (!cleanTitle) {
+    return;
+  }
+
+  const supabase = createSupabaseBrowserClient();
+
+  if (supabase) {
+    const {
+      data: { user },
+    } = await supabase.auth.getUser();
+
+    if (user) {
+      await supabase.from("goals").delete().eq("user_id", user.id).eq("title", cleanTitle);
+    }
+  }
+
+  const remainingGoals = readLocalGoals().filter((goal) => goal.title !== cleanTitle);
+  const nextActiveGoal = remainingGoals[0]?.title ?? "";
+  writeLocalGoals(
+    remainingGoals.map((goal, index) => ({
+      ...goal,
+      isActive: index === 0,
+    })),
+  );
+  window.localStorage.setItem(activeGoalKey, nextActiveGoal);
+}
+
+function setLocalCurrentGoal(title: string) {
+  const goals = readLocalGoals();
+  writeLocalGoals(
+    goals.map((goal) => ({
+      ...goal,
+      isActive: goal.title === title,
+    })),
+  );
   window.localStorage.setItem(activeGoalKey, title);
 }
 
@@ -227,6 +359,11 @@ export async function loadGoals(): Promise<MvpGoal[]> {
 
 export function getLocalActiveGoalTitle() {
   return window.localStorage.getItem(activeGoalKey) ?? "";
+}
+
+export function clearDemoProgress() {
+  window.localStorage.removeItem(activeGoalKey);
+  window.localStorage.removeItem(goalsKey);
 }
 
 function calculateSimpleStreak(completedAtValues: Array<string | null>) {

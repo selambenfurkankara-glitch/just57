@@ -8,6 +8,7 @@ import { saveGoal } from "@/lib/mvpStore";
 export function CustomGoalForm() {
   const router = useRouter();
   const [goal, setGoal] = useState("");
+  const [isSaving, setIsSaving] = useState(false);
 
   const trimmedGoal = goal.trim();
   const canSubmit = trimmedGoal.length >= 2;
@@ -24,12 +25,14 @@ export function CustomGoalForm() {
       customGoal: trimmedGoal,
     });
 
+    setIsSaving(true);
     await saveGoal(trimmedGoal);
     router.push(`/timer?${params.toString()}`);
   }
 
   return (
     <form
+      id="add-goal"
       onSubmit={submitGoal}
       className="rounded-[30px] border border-ink bg-ink p-5 text-paper shadow-lift"
     >
@@ -66,10 +69,10 @@ export function CustomGoalForm() {
 
       <button
         type="submit"
-        disabled={!canSubmit}
+        disabled={!canSubmit || isSaving}
         className="mt-4 flex h-14 w-full items-center justify-center gap-2 rounded-full bg-paper px-5 text-[15px] font-semibold text-ink transition active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-35"
       >
-        Start this goal
+        {isSaving ? "Saving goal" : "Start this goal"}
         <ArrowRight className="size-4" />
       </button>
     </form>

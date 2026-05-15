@@ -6,7 +6,7 @@ import { motion } from "framer-motion";
 import { Check, Flame, Pause, Play, RotateCcw } from "lucide-react";
 import { PrimaryButton } from "@/components/PrimaryButton";
 import { goals } from "@/lib/data";
-import { completeGoal, saveGoal } from "@/lib/mvpStore";
+import { completeGoal, MvpGoal, saveGoal } from "@/lib/mvpStore";
 
 const duration = 57;
 
@@ -18,6 +18,7 @@ type TimerExperienceProps = {
 export function TimerExperience({ customGoal, goalSlug }: TimerExperienceProps) {
   const [remaining, setRemaining] = useState(duration);
   const [isRunning, setIsRunning] = useState(true);
+  const [completionGoal, setCompletionGoal] = useState<MvpGoal | null>(null);
   const completionSaved = useRef(false);
 
   const selectedGoal = useMemo(
@@ -53,7 +54,7 @@ export function TimerExperience({ customGoal, goalSlug }: TimerExperienceProps) 
       setIsRunning(false);
 
       if (!completionSaved.current) {
-        void completeGoal(selectedGoal.title);
+        void completeGoal(selectedGoal.title).then((goal) => setCompletionGoal(goal));
         completionSaved.current = true;
       }
     }
@@ -66,6 +67,7 @@ export function TimerExperience({ customGoal, goalSlug }: TimerExperienceProps) 
   function resetTimer() {
     setRemaining(duration);
     setIsRunning(true);
+    setCompletionGoal(null);
     completionSaved.current = false;
   }
 
@@ -111,6 +113,12 @@ export function TimerExperience({ customGoal, goalSlug }: TimerExperienceProps) 
               <p className="mt-5 text-[13px] font-medium uppercase tracking-[0.14em] text-ink/38">
                 +1 promise
               </p>
+              {completionGoal ? (
+                <p className="mt-2 text-[14px] font-semibold text-ink">
+                  {completionGoal.promisesKept}/{completionGoal.milestoneTarget} kept ·{" "}
+                  {completionGoal.streak} day streak
+                </p>
+              ) : null}
             </>
           ) : (
             <>

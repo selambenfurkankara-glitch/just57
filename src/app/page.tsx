@@ -28,7 +28,7 @@ export default function LandingPage() {
                 You do not need more motivation. You need a smaller beginning.
               </p>
             </div>
-            <PrimaryButton href="/goals">Begin</PrimaryButton>
+            <PrimaryButton href="/dashboard">Begin</PrimaryButton>
           </div>
         </section>
       </MotionPage>
